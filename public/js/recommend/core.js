@@ -403,7 +403,7 @@
     </div>
     <label class="fl">전략 메모 / 주의사항 (리포트 박스 하단에 그대로 표시)</label>
     <textarea data-f="strategy_note" rows="3"
-      placeholder="예: 공시가격 1억원 이하 주택으로 1주택자도 취득세 중과 대상에서 제외됩니다.&#10;폐문으로 점유자 확인이 되지 않은 상태이므로 입찰 전 현장 임장과 관리비 체납 여부를 꼭 확인해주세요.">${esc(r.strategy_note)}</textarea>
+      placeholder="예: 폐문으로 점유자 확인이 되지 않은 상태이므로 입찰 전 현장 임장과 관리비 체납 여부를 꼭 확인해주세요.">${esc(r.strategy_note)}</textarea>
     <div id="recCheck"></div>
     <div class="rec-actions">
       <button class="btn-p" id="recSaveBtn" onclick="RecReport.saveClick()">💾 저장</button>
