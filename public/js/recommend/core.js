@@ -118,7 +118,12 @@
 .rec-btn:hover{background:${PURPLE_BG}}
 .rec-btn .rec-chip{font-size:11px;font-weight:600}
 .rec-chip{display:inline-block;font-size:12px;padding:2px 7px;border-radius:8px;font-weight:600}
-#recModal .modal{width:min(980px,96vw)}
+#recModal .modal{width:min(980px,96vw);padding-top:0}
+/* 제목·닫기 줄은 스크롤해도 위에 고정 */
+.rec-modal-head{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;margin:0 -1.5rem 12px;padding:16px 1.5rem 12px;border-bottom:0.5px solid rgba(0,0,0,0.08)}
+.rec-modal-head h3{margin:0}
+.rec-modal-x{flex-shrink:0;width:34px;height:34px;padding:0;border:none;background:none;font-size:20px;color:#888;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.rec-modal-x:hover{background:#f0ede6;color:#222}
 .rec-list{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
 .rec-item{display:flex;align-items:center;gap:10px;border:0.5px solid rgba(0,0,0,0.12);border-radius:10px;padding:9px 12px;cursor:pointer;background:#fff}
 .rec-item:hover,.rec-item.on{border-color:${PURPLE};background:#fcf8fe}
@@ -172,8 +177,10 @@
     wrap.innerHTML = `
 <div class="modal-bg" id="recModal">
   <div class="modal">
-    <button class="modal-close" onclick="RecReport.close()">✕</button>
-    <h3 id="recTitle">추천물건</h3>
+    <div class="rec-modal-head">
+      <h3 id="recTitle">추천물건</h3>
+      <button class="rec-modal-x" onclick="RecReport.close()" title="닫기 (Esc)">✕</button>
+    </div>
     <div id="recBody"></div>
   </div>
 </div>
@@ -627,6 +634,12 @@
     R.pingExt();
     window.addEventListener('resize', () => {
       if (document.getElementById('maskModal').classList.contains('show')) R.fitMask();
+    });
+    // Esc: 위에 떠 있는 창부터 닫기 (이미지 다듬기 → 추천물건 창). 저장 안 한 내용은 close()가 물어봄
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      if (document.getElementById('maskModal').classList.contains('show')) window.RecReport.maskCancel();
+      else if (document.getElementById('recModal').classList.contains('show')) close();
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
