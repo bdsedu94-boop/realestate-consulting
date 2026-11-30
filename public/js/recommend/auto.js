@@ -73,7 +73,7 @@
     )
       return;
     Object.assign(st.cur, { bid_low: b.bid_low, bid_high: b.bid_high, bid_auto: `${b.bid_low}-${b.bid_high}` });
-    await save();
+    await save(false, true);
     if (b.belowMin)
       alert('인근 낙찰가율로 계산한 금액이 최저가보다 낮아 최저가 기준으로 맞췄습니다. 입찰 여부를 다시 검토해주세요.');
   }
@@ -90,18 +90,23 @@
     const b1 = [];
     if (min)
       b1.push(
-        `최저가 ${man(min, '원')}${dep ? `(입찰보증금 ${man(dep, '원')})` : ''}으로 ${cr > 0 ? `현금 ${man(seed, '원')}과 신용대출 ${man(cr, '원')}을 활용해` : `보유 현금 ${man(seed, '원')} 범위에서`} 입찰이 가능합니다.`
+        `최저가 ${man(min, '원')}${dep ? `(입찰보증금 ${man(dep, '원')})` : ''} 물건으로, ${cr > 0 ? `보유 현금 ${man(seed, '원')}과 신용대출 ${man(cr, '원')}` : `보유 현금 ${man(seed, '원')}`}을 기준으로 검토했습니다.`
       );
     // 수도권은 비규제지역이라도 대출을 받으면 전입(1주택은 처분까지) 조건이 붙으므로 조건 없이 단정하지 않음
     if (rg && rg.key === 'nreg')
       b1.push(
         many
           ? '비규제지역이라 현금·신용대출로 매수하면 기존 주택 처분·전입 조건이 없습니다.'
-          : '비규제지역이라 규제지역보다 대출 한도가 높습니다.'
+          : '비규제지역이라 규제지역보다 대출 한도가 높게 적용될 수 있습니다.'
       );
-    if (rg && rg.key === 'local') b1.push('비수도권 물건으로 수도권 대출 한도 규제를 받지 않습니다.');
+    if (rg && rg.key === 'local') b1.push('비수도권 물건으로 수도권 대출 규제는 적용되지 않습니다.');
     if (many && /1억(원)?(이하|미만)|^~?1억$/.test(f.pubPrice || ''))
       b1.push('공시가격 1억원 이하 주택으로 취득세 중과 대상에서 제외됩니다.');
+    // 대출은 개인 신용·소득에 따라 달라지므로 단정하지 않고 확인 후 입찰을 권함
+    if (min)
+      b1.push(
+        '대출 가능 금액은 개인 신용·소득 등에 따라 달라질 수 있으니, 입찰 전 대출 가능 금액을 먼저 확인하신 뒤 입찰해 보시길 권해드립니다.'
+      );
     const r1 = {
       title: `투자 방향성에 맞는 ${rg ? rg.label + ' ' : ''}${prop}`.replace(/\s+/g, ' '),
       body: b1.join(' ')
@@ -114,12 +119,12 @@
         `말소기준권리(${f.baseRight.kind}${f.baseRight.date ? ', ' + f.baseRight.date : ''}) 이하 권리는 매각으로 모두 소멸됩니다.`
       );
     else b2.push('말소기준권리 이하 권리는 매각으로 모두 소멸됩니다.');
-    if (f.tenants === 0) b2.push('조사된 임차인이 없어 매수인이 인수할 권리가 없습니다.');
+    if (f.tenants === 0) b2.push('조사된 임차인이 없어 낙찰자가 인수할 권리가 없습니다.');
     else if (f.tenants > 0 && !f.tenantsWithPriority)
-      b2.push(`임차인 ${f.tenants}명은 대항력이 없어 매수인이 인수할 보증금이 없습니다.`);
+      b2.push(`임차인 ${f.tenants}명은 대항력이 없어 낙찰자가 인수할 보증금이 없습니다.`);
     else if (f.tenantsWithPriority > 0 && r.tenant_waiver === 'Y')
       b2.push(
-        `대항력 있는 임차인이 ${f.tenantsWithPriority}명 있으나 대항력 포기 확약서(특별매각조건)가 제출되어 매수인이 인수할 보증금이 없습니다.`
+        `대항력 있는 임차인이 ${f.tenantsWithPriority}명 있으나 대항력 포기 확약서(특별매각조건)가 제출되어 낙찰자가 인수할 보증금이 없습니다.`
       );
     else if (f.tenantsWithPriority > 0) {
       clean = false;
@@ -134,7 +139,7 @@
     if (f.closedDoor) b2.push('다만 폐문으로 점유자 확인이 되지 않아 입찰 전 현장 확인이 필요합니다.');
     // 정보지의 권리분석요약 첫 문장 (확약서로 인수 없음이면 '인수위험' 문장은 맞지 않아 뺌)
     if (f.rightsSummary && !(r.tenant_waiver === 'Y' && /인수위험|인수할/.test(f.rightsSummary)))
-      b2.push(f.rightsSummary);
+      b2.push(f.rightsSummary.replace(/매수인/g, '낙찰자'));
     const r2 = { title: clean ? '권리관계가 깨끗한 물건' : '권리 확인이 필요한 물건', body: b2.join(' ') };
     // 3. 가격
     const b3 = [],
@@ -147,9 +152,7 @@
       );
     if (wr)
       b3.push(
-        p && p < wr.lo
-          ? `인근 매각사례 낙찰가율(${r.win_rate.replace(/\s*\(.*$/, '')})보다 낮은 가격에서 시작해 가격 메리트가 있습니다.`
-          : `인근 매각사례 낙찰가율은 ${r.win_rate.replace(/\s*\(.*$/, '')} 수준으로, 입찰가 산정 시 참고하세요.`
+        `인근 매각사례 낙찰가율은 ${r.win_rate.replace(/\s*\(.*$/, '')} 수준이며, 이를 참고해 입찰가를 정해 보시길 권해드립니다.`
       );
     const r3 = { title: fc ? `${fc}회 유찰로 낮아진 최저가` : '시세 대비 가격 메리트', body: b3.join(' ') };
     return [r1, r2, r3];
@@ -167,7 +170,7 @@
     )
       return;
     st.cur.reasons = genReasons(st.student, st.cur);
-    await save();
+    await save(false, true);
   }
 
   /* ── 발송 전 품질 체크 ── */

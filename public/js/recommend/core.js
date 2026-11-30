@@ -536,9 +536,10 @@
     await reload(rec.id);
     select(rec.id);
   }
-  async function save(silent) {
+  // keepCur: 자동 작성·입찰가 계산처럼 st.cur 를 방금 바꾼 경우, 화면의 예전 값으로 덮어쓰지 않음
+  async function save(silent, keepCur) {
     if (!st.cur) return;
-    readEditor();
+    if (!keepCur) readEditor();
     try {
       const saved = await recApi(`/api/recommendations/${st.cur.id}`, 'PUT', st.cur);
       const i = st.recs.findIndex(r => r.id === saved.id);
