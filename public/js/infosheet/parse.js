@@ -252,6 +252,24 @@
           hi = Math.max(...rates);
         f.win_rate = `${lo.toFixed(1)}% ~ ${hi.toFixed(1)}% (최근 ${last.mon}개월 ${last.cnt}건${region ? ' · ' + region.replace(/\s+/g, ' ').trim() : ''})`;
       }
+      // 다른 형식: 기간별 요약 없이 사건별 목록(사건번호 · 감정가 · 매각가 · 매각가율 …)만 있는 정보지
+      if (!rows.length) {
+        const cases = [];
+        for (const l of lines.slice(mi + 1, mi + 30)) {
+          if (l.p !== lines[mi].p && cases.length) break;
+          const n = norm(l.text);
+          if (/^(국토부|관련사건|예상대출)/.test(n)) break;
+          if (!/^\d{4}타경\d+/.test(n)) continue;
+          const rate = l.words.map(w => norm(w.s)).find(x => /^\d{1,3}\.\d{1,2}$/.test(x) && +x >= 10 && +x <= 200);
+          if (rate) cases.push(+rate);
+        }
+        if (cases.length) {
+          const lo = Math.min(...cases),
+            hi = Math.max(...cases);
+          const range = lo === hi ? `${lo.toFixed(1)}%` : `${lo.toFixed(1)}% ~ ${hi.toFixed(1)}%`;
+          f.win_rate = `${range} (매각사례 ${cases.length}건${region ? ' · ' + region.replace(/\s+/g, ' ').trim() : ''})`;
+        }
+      }
     }
     f.auto_facts = JSON.stringify(facts);
     return f;
