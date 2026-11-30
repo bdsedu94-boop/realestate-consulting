@@ -128,6 +128,8 @@
 .rec-item .ri-sub{font-size:11px;color:#888;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rec-item .ri-pdf{flex-shrink:0;font-size:12px;padding:5px 10px;font-weight:600;border-color:${PURPLE};color:${PURPLE};white-space:nowrap}
 .rec-item .ri-pdf:hover{background:${PURPLE_BG}}
+.rec-item .ri-del{flex-shrink:0;font-size:12px;padding:5px 10px;color:#a32d2d;border-color:#e8c4c4;white-space:nowrap}
+.rec-item .ri-del:hover{background:#fcebeb}
 .rec-ed h4{font-size:13px;font-weight:700;color:${PURPLE};margin:16px 0 8px;padding-left:8px;border-left:3px solid ${PURPLE}}
 .rec-waiver{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 4px;padding:9px 12px;border:1px solid #e3d3ee;border-radius:8px;background:#fcf8fe;font-size:13px;color:#333;cursor:pointer}
 .rec-waiver input{width:auto!important;margin:0}
@@ -289,6 +291,7 @@
       </div>
       <span class="rec-chip" style="${REC_ST_STYLE[r.status] || ''}">${esc(r.status)}</span>
       <button class="ri-pdf" onclick="event.stopPropagation();RecReport.pdf([${r.id}])" title="이 물건의 리포트 PDF 받기 (수강생 발송용)">📄 리포트 PDF</button>
+      <button class="ri-del" onclick="event.stopPropagation();RecReport.remove(${r.id})" title="이 물건 삭제">삭제</button>
     </div>`
         )
         .join('') ||
@@ -578,11 +581,15 @@
       }
     }
   }
-  async function remove() {
-    if (!st.cur || !confirm(`${st.cur.case_no || '이 추천물건'}을(를) 삭제할까요? 첨부 이미지도 함께 삭제됩니다.`))
+  // id 없이 부르면 열려 있는 물건, id를 주면 목록의 그 물건을 삭제
+  async function remove(id) {
+    const target = id ? st.recs.find(r => r.id === id) : st.cur;
+    if (!target || !confirm(`${target.case_no || '이 추천물건'}을(를) 삭제할까요? 첨부 이미지도 함께 삭제됩니다.`))
       return;
-    await recApi(`/api/recommendations/${st.cur.id}`, 'DELETE');
-    await reload();
+    const keep = st.cur && st.cur.id !== target.id ? st.cur.id : undefined;
+    if (keep && st.dirty) await save(true); // 열려 있는 다른 물건의 고친 내용은 먼저 저장
+    await recApi(`/api/recommendations/${target.id}`, 'DELETE');
+    await reload(keep);
   }
   async function move(dir) {
     // 순서 변경: 바로 위 항목과 order 값을 맞바꿈
