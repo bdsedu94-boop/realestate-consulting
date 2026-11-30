@@ -424,7 +424,6 @@
         const i = st.recs.findIndex(x => x.id === r.id);
         return i > 0 ? `<button onclick="RecReport.move(-1)">▲ 순서 위로</button>` : '';
       })()}
-      <button onclick="RecReport.remove()" style="color:#a32d2d">삭제</button>
     </div>
   </div>`;
   }
