@@ -17,6 +17,21 @@ const SITE_PASSWORD = process.env.SITE_PASSWORD;
 if (!SITE_PASSWORD) throw new Error('SITE_PASSWORD must be configured in the server environment');
 
 const { readDB, writeDB } = require('./server/db')(DATA_DIR);
+
+// 시작할 때 설문 내용이 같은 중복 수강생을 하나로 합침 (합치기 전 db.json 백업)
+{
+  const fs = require('fs');
+  const { mergeDuplicateStudents } = require('./server/students-api');
+  const db = readDB();
+  const before = JSON.stringify(db);
+  const merged = mergeDuplicateStudents(db);
+  if (merged) {
+    const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+    fs.writeFileSync(path.join(DATA_DIR, `db.backup-${stamp}.json`), before);
+    writeDB(db);
+    console.log(`중복 수강생 ${merged}명을 합쳤습니다 (백업: db.backup-${stamp}.json)`);
+  }
+}
 const { requireAuth, authRouter } = require('./server/auth');
 
 app.use(cookieParser());

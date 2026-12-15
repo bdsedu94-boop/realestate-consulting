@@ -5,7 +5,42 @@ const express = require('express');
  * - 목록·추가·수정·삭제, 기수 목록, 분석 뷰 통계, 엑셀 일괄 등록
  * - onDeleteStudent: 수강생을 지울 때 추천물건·이미지도 함께 정리 (recommend-api)
  */
-module.exports = function studentsApi({ readDB, writeDB, onDeleteStudent = () => {} }) {
+// 설문 내용(이 값들이 모두 같으면 같은 사람·같은 설문으로 봄). 플래그·상담 메모 등 사이트에서 붙인 값은 제외
+const SURVEY_KEYS = [
+  'cohort',
+  'name',
+  'housing_type',
+  'seed_amount',
+  'credit_amount',
+  'loan_available',
+  'transfer_available',
+  'investment_purpose',
+  'note'
+];
+function surveyKey(s) {
+  return JSON.stringify(SURVEY_KEYS.map(k => (typeof s[k] === 'number' ? s[k] : String(s[k] ?? '').trim())));
+}
+// 설문 내용이 같은 중복 수강생을 하나로 합침: 가장 먼저 등록된 사람을 남기고,
+// 나머지의 추천물건은 남는 사람에게 옮기고 플래그는 합친 뒤 삭제. 합친 사람 수를 돌려줌
+function mergeDuplicateStudents(db) {
+  const keep = new Map();
+  const drop = [];
+  for (const s of [...db.students].sort((a, b) => a.id - b.id)) {
+    const k = surveyKey(s);
+    const first = keep.get(k);
+    if (!first) {
+      keep.set(k, s);
+      continue;
+    }
+    first.flags = [...new Set([...(first.flags || []), ...(s.flags || [])])];
+    for (const r of db.recommendations || []) if (r.student_id === s.id) r.student_id = first.id;
+    drop.push(s.id);
+  }
+  if (drop.length) db.students = db.students.filter(s => !drop.includes(s.id));
+  return drop.length;
+}
+
+function studentsApi({ readDB, writeDB, onDeleteStudent = () => {} }) {
   const router = express.Router();
 
   /* ── 수강생 목록 조회 ── */
@@ -135,9 +170,17 @@ module.exports = function studentsApi({ readDB, writeDB, onDeleteStudent = () =>
         status: '대기',
         flags: []
       }));
-      db.students.push(...newStudents);
+      // 설문 내용이 이미 있는 사람(또는 같은 파일 안에서 겹치는 줄)은 건너뜀 → 같은 파일을 다시 올려도 중복 없음
+      const seen = new Set(db.students.map(surveyKey));
+      const added = newStudents.filter(st => {
+        const k = surveyKey(st);
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+      db.students.push(...added);
       writeDB(db);
-      res.json({ ok: true, inserted: newStudents.length });
+      res.json({ ok: true, inserted: added.length, skipped: newStudents.length - added.length });
     } catch (e) {
       res.status(500).json({ error: e.message });
     }
@@ -160,4 +203,8 @@ module.exports = function studentsApi({ readDB, writeDB, onDeleteStudent = () =>
   });
 
   return router;
-};
+}
+
+module.exports = studentsApi;
+module.exports.mergeDuplicateStudents = mergeDuplicateStudents;
+module.exports.surveyKey = surveyKey;

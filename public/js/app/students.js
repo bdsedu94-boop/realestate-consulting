@@ -338,9 +338,14 @@ async function importExcel(input) {
       render();
       alert(`${newStudents.length}명 등록 완료! (시트: ${sheetName})`);
     } else {
-      await api('/api/students/bulk', 'POST', { students: newStudents });
+      const res = await api('/api/students/bulk', 'POST', { students: newStudents });
       await loadStudents();
-      alert(`${newStudents.length}명 등록 완료! (시트: ${sheetName})`);
+      const skip = res.skipped ? `설문 내용이 같은 기존 수강생 ${res.skipped}명은 건너뛰었습니다.` : '';
+      alert(
+        res.inserted
+          ? `${res.inserted}명 등록 완료! (시트: ${sheetName})${skip ? '\n' + skip : ''}`
+          : `새로 등록할 수강생이 없습니다. (시트: ${sheetName})\n${skip}`
+      );
     }
   } catch (e) {
     alert('Excel 파싱 오류: ' + e.message);
